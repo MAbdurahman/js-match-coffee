@@ -634,7 +634,6 @@ span.title-para-text {
    }
 }
 
-
 /*===============================================================
           button-panel
 ==================================================================*/
@@ -652,7 +651,6 @@ span.title-para-text {
    justify-content: space-between;
    box-shadow: 0 3px 10px rgba(0,0,0,0.1);
 }
-
 
 /************************* utility classes *************************/
 .utils-container-fluid {
@@ -793,7 +791,6 @@ span.title-para-text {
 .utils-add-cursor {
    cursor: pointer !important;
 }
-
 
 .col-3 {
    position: relative;
@@ -1049,8 +1046,7 @@ span.inform-text {
 }
 
 .btn:focus-visible {
-   outline: 2px solid var(--btn-focus);
-   outline-offset: 3px;
+
 }
 
 .btn:disabled {
