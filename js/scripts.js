@@ -1,113 +1,199 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
-
-   console.log('DOMContentLoaded has loaded!');
-   const cards = document.querySelectorAll('.card');
+   const gamePanel = document.getElementById('game-panel');
+   const cards = Array.from(document.querySelectorAll('.card'));
    const resetButton = document.getElementById('reset-button');
    const timeText = document.getElementById('time-text');
    const flipText = document.getElementById('flip-text');
-   const bestTimeText = document.getElementById('best-time');
-   const MAX_TIME = 120;
+   const bestScoreText = document.getElementById('best-score');
 
+   const STORAGE_KEY = 'matchGameBestTime';
+   const TOTAL_PAIRS = cards.length / 2;
 
-   let timeRemaining = MAX_TIME;
+   let firstCard = null;
+   let secondCard = null;
+   let matchedPairs = 0;
    let flips = 0;
-   let matchedCard = 0;
-   let disableDeck = false;
-   let isPlaying = false;
-   let cardOne, cardTwo, timer;
+   let deckLocked = false;
+   let gameFinished = false;
+   let startTime = null;
+   let timer = null;
+   let shakeTimeout = null;
+   let unflipTimeout = null;
 
-
-   console.log('cards', cards);
-   console.log('resetButton', resetButton);
-   console.log('timeText', timeText);
-   console.log('flipText', flipText);
-   console.log('bestTimeText', bestTimeText);
-
-
-   function initializeTimer() {
-      if(timeRemaining <= 0) {
-         return clearInterval(timer);
-      }
-      timeRemaining--;
-      timeText.innerText = timeRemaining;
+   function formatTime(milliseconds) {
+      return (milliseconds / 1000).toFixed(1);
    }
 
-   function flipCard({target: clickedCard}) {
-      if(!isPlaying) {
-         isPlaying = true;
-         timer = setInterval(initializeTimer, 1000);
-      }
-      if(clickedCard !== cardOne && !disableDeck && timeRemaining > 0) {
-         flips++;
-         flipText.innerText = flips;
-         clickedCard.classList.add("flip");
-         if(!cardOne) {
-            return cardOne = clickedCard;
-         }
-         cardTwo = clickedCard;
-         disableDeck = true;
-         let cardOneImg = cardOne.querySelector(".back-view img").src,
-            cardTwoImg = cardTwo.querySelector(".back-view img").src;
-         matchCards(cardOneImg, cardTwoImg);
+   function readBestTime() {
+      try {
+         const saved = localStorage.getItem(STORAGE_KEY);
+         if (saved === null || saved.trim() === '') return null;
+
+         const value = Number(saved);
+         return Number.isFinite(value) && value >= 0 ? value : null;
+      } catch {
+         return null;
       }
    }
 
-   function matchCards(image1, image2) {
-      if(image1 === image2) {
-         matchedCard++;
-         if(matchedCard == 6 && timeRemaining > 0) {
-            return clearInterval(timer);
-         }
+   function displayBestTime() {
+      const bestTime = readBestTime();
+      bestScoreText.textContent = bestTime === null
+         ? '— '
+         : `${formatTime(bestTime)} `;
+   }
 
-         cardOne.removeEventListener("click", flipCard);
-         cardTwo.removeEventListener("click", flipCard);
-         cardOne = cardTwo = "";
-         return disableDeck = false;
+   function saveBestTime(elapsedMilliseconds) {
+      const bestTime = readBestTime();
+
+      if (bestTime === null || elapsedMilliseconds < bestTime) {
+         try {
+            localStorage.setItem(STORAGE_KEY, String(elapsedMilliseconds));
+            displayBestTime();
+         } catch {
+            // The game still works if storage is unavailable.
+         }
+      }
+   }
+
+   function updateTimer() {
+      if (startTime !== null) {
+         timeText.textContent = formatTime(performance.now() - startTime);
+      }
+   }
+
+   function startTimer() {
+      startTime = performance.now();
+      timer = setInterval(updateTimer, 100);
+   }
+
+   function finishGame() {
+      const elapsedMilliseconds = performance.now() - startTime;
+
+      clearInterval(timer);
+      timer = null;
+      gameFinished = true;
+      timeText.textContent = formatTime(elapsedMilliseconds);
+      saveBestTime(elapsedMilliseconds);
+   }
+
+   function clearSelection() {
+      firstCard = null;
+      secondCard = null;
+      deckLocked = false;
+   }
+
+   function handleCardClick(event) {
+      // currentTarget is the card even when the user clicks an inner image.
+      const clickedCard = event.currentTarget;
+
+      if (
+         deckLocked ||
+         gameFinished ||
+         clickedCard === firstCard ||
+         clickedCard.classList.contains('matched')
+      ) {
+         return;
       }
 
-      setTimeout(() => {
-         cardOne.classList.add("shake");
-         cardTwo.classList.add("shake");
-      }, 400);
+      if (startTime === null) {
+         startTimer();
+      }
 
-      setTimeout(() => {
-         cardOne.classList.remove("shake", "flip");
-         cardTwo.classList.remove("shake", "flip");
-         cardOne = cardTwo = "";
-         disableDeck = false;
+      clickedCard.classList.add('flip');
+      flips += 1;
+      flipText.textContent = String(flips);
+
+      if (firstCard === null) {
+         firstCard = clickedCard;
+         return;
+      }
+
+      secondCard = clickedCard;
+      deckLocked = true;
+
+      const firstImage = firstCard.querySelector('.back-view img').src;
+      const secondImage = secondCard.querySelector('.back-view img').src;
+
+      if (firstImage === secondImage) {
+         firstCard.classList.add('matched');
+         secondCard.classList.add('matched');
+         matchedPairs += 1;
+         clearSelection();
+
+         if (matchedPairs === TOTAL_PAIRS) {
+            finishGame();
+         }
+         return;
+      }
+
+      shakeTimeout = setTimeout(() => {
+         firstCard.classList.add('shake');
+         secondCard.classList.add('shake');
+         shakeTimeout = null;
+      }, 500);
+
+      unflipTimeout = setTimeout(() => {
+         firstCard.classList.remove('shake', 'flip');
+         secondCard.classList.remove('shake', 'flip');
+         clearSelection();
+         unflipTimeout = null;
       }, 1200);
    }
 
-   function shuffleCards() {
-      timeRemaining = MAX_TIME;
-      flips = matchedCard = 0;
-      cardOne = cardTwo = "";
-      clearInterval(timer);
-      timeText.innerText = timeRemaining;
-      flipText.innerText = flips;
-      disableDeck = isPlaying = false;
+   // Fisher–Yates shuffle.
+   function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i -= 1) {
+         const j = Math.floor(Math.random() * (i + 1));
+         [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+   }
 
-      let arr = [1, 2, 3, 4, 5, 6, 1, 2, 3, 4, 5, 6];
-      arr.sort(() => Math.random() > 0.5 ? 1 : -1);
+   function resetGame() {
+      clearInterval(timer);
+      clearTimeout(shakeTimeout);
+      clearTimeout(unflipTimeout);
+
+      timer = null;
+      shakeTimeout = null;
+      unflipTimeout = null;
+      startTime = null;
+      matchedPairs = 0;
+      flips = 0;
+      gameFinished = false;
+      clearSelection();
+
+      timeText.textContent = '0.0';
+      flipText.textContent = '0';
+      displayBestTime();
+
+      const images = shuffle([
+         1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6
+      ]);
 
       cards.forEach((card, index) => {
-         card.classList.remove("flip");
-         let imgTag = card.querySelector(".back-view img");
-         setTimeout(() => {
-            imgTag.src = `assets/img/coffee-${arr[index]}.png`;
-         }, 500);
-         card.addEventListener("click", flipCard);
+         card.classList.remove('flip', 'shake', 'matched');
+         card.querySelector('.back-view img').src =
+            `assets/img/coffee-${images[index]}.png`;
       });
    }
 
-   shuffleCards();
-
-   resetButton.addEventListener('click', shuffleCards);
-
-   cards.forEach(card => {
-      card.addEventListener("click", flipCard);
+   cards.forEach((card) => {
+      card.addEventListener('click', handleCardClick);
    });
 
+   // Prevent the form's native reset from changing the game state afterward.
+   resetButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      resetGame();
+   });
+
+   gamePanel.addEventListener('submit', (event) => {
+      event.preventDefault();
+   });
+
+   resetGame();
 });
