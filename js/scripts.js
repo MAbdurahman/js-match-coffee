@@ -1,4 +1,54 @@
 'use strict';
+/*===============================================================
+          preloader
+==================================================================*/
+document.addEventListener('DOMContentLoaded', () => {
+   const preloader = document.getElementById("preloader");
+   if (!preloader) return;
+
+   const hidePreloader = () => {
+      preloader.hidden = true;
+   };
+
+   // Hide immediately when reduced motion disables the transition.
+   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      hidePreloader();
+      return;
+   }
+
+   preloader.addEventListener("transitionend", (event) => {
+      if (event.target === preloader && event.propertyName === "opacity") {
+         hidePreloader();
+      }
+   }, { once: true });
+
+   preloader.classList.add("is-hidden");
+});
+
+
+
+document.addEventListener('DOMContentLoaded', function () {
+   // makes sure that whole site is loaded, so the 3000ms preloader coincides with
+   // the delay of 3000ms for the header content animation
+   const preloader = document.getElementById('preloader');
+   const preloaderGif = document.getElementById('preloader-gif');
+
+   if (preloaderGif) {
+      preloaderGif.style.transition = 'opacity 15000s ease-in-out';
+      preloaderGif.style.opacity = '0';
+
+   }
+   if (preloader) {
+      preloader.style.transition = 'opacity 15000s ease-in-out';
+      preloader.style.opacity = '0';
+   }
+
+   setTimeout(function () {
+      preloaderGif.style.display = 'none';
+      preloader.style.display = 'none';
+   }, 15000);
+});
+
 
 document.addEventListener('DOMContentLoaded', () => {
    const gamePanel = document.getElementById('game-panel');
@@ -41,7 +91,7 @@ document.addEventListener('DOMContentLoaded', () => {
    function displayBestTime() {
       const bestTime = readBestTime();
       bestScoreText.textContent = bestTime === null
-         ? '— '
+         ? '00.0'
          : `${formatTime(bestTime)} `;
    }
 
