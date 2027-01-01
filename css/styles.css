@@ -379,10 +379,6 @@ a:hover {
    opacity: 1;
    transition: opacity 500ms ease-in-out;
 }
-#preloader.is-hidden {
-   opacity: 0;
-   pointer-events: none;
-}
 
 #preloader-gif {
    width: 20%;
@@ -392,12 +388,6 @@ a:hover {
 @media screen and (max-width: 640px) {
    #preloader-gif {
       width: 33.333%;
-   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-   #preloader {
-      transition: none;
    }
 }
 
@@ -659,5 +649,17 @@ span.inform-text {
    }
    80%{
       transform: translateX(8px);
+   }
+}
+
+/*===============================================================
+          media queries
+==================================================================*/
+@media screen and (max-width: 360px) {
+   .match-game-panel {
+      max-width: 315px;
+   }
+   .cards-panel {
+      max-width: min(315px, 100%);
    }
 }
